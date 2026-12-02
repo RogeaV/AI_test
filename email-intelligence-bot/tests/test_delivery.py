@@ -31,21 +31,26 @@ class TestChatbotDelivery(unittest.TestCase):
         """Mock POST returns 200 → delivered."""
         from delivery.chatbot_delivery import ChatbotDelivery
 
-        mock_session = AsyncMock()
+        # session.post() needs to return an async context manager object (MagicMock)
         mock_resp = AsyncMock()
         mock_resp.status = 200
-        mock_resp.json = AsyncMock(return_value={"message_id": "msg-42"})
-        mock_resp.__aenter__ = AsyncMock(return_value=mock_resp)
-        mock_resp.__aexit__ = AsyncMock(return_value=None)
-        mock_session.post.return_value.__aenter__ = AsyncMock(return_value=mock_resp)
+        async def _json():
+            return {"message_id": "msg-42"}
+        mock_resp.json = _json
+
+        mock_session = MagicMock()
+        # post() returns a context manager (magic mock with __aenter__)
+        mock_cm = MagicMock()
+        mock_cm.__aenter__ = AsyncMock(return_value=mock_resp)
+        mock_cm.__aexit__ = AsyncMock(return_value=None)
+        mock_session.post.return_value = mock_cm
+        # session is used as async context manager (ClientSession)
         mock_session.__aenter__ = AsyncMock(return_value=mock_session)
         mock_session.__aexit__ = AsyncMock(return_value=None)
         mock_session_cls.return_value = mock_session
 
         cb = ChatbotDelivery()
-        result = asyncio.get_event_loop().run_until_complete(
-            cb.send("body content", title="Test")
-        )
+        result = asyncio.run(cb.send("body content", title="Test"))
 
         self.assertEqual(result["status"], "delivered")
         self.assertEqual(result["message_id"], "msg-42")
@@ -61,7 +66,6 @@ class TestChatbotDelivery(unittest.TestCase):
         """Connection error → retries 3 times then returns failed."""
         from delivery.chatbot_delivery import ChatbotDelivery
 
-        mock_session = AsyncMock()
         mock_resp = AsyncMock()
         mock_resp.status = 500
         mock_resp.json = AsyncMock(return_value={"error": "server error"})
@@ -74,13 +78,18 @@ class TestChatbotDelivery(unittest.TestCase):
             OSError("connection refused"),
             OSError("connection refused"),
         ]
-        mock_session.post.side_effect = side_effect
+
+        mock_session = MagicMock()
+        mock_cm = MagicMock()
+        mock_cm.__aenter__ = AsyncMock(side_effect=side_effect)
+        mock_cm.__aexit__ = AsyncMock(return_value=None)
+        mock_session.post.return_value = mock_cm
         mock_session.__aenter__ = AsyncMock(return_value=mock_session)
         mock_session.__aexit__ = AsyncMock(return_value=None)
         mock_session_cls.return_value = mock_session
 
         cb = ChatbotDelivery()
-        result = asyncio.get_event_loop().run_until_complete(cb.send("body"))
+        result = asyncio.run(cb.send("body"))
 
         self.assertEqual(result["status"], "failed")
         self.assertEqual(result["attempts"], 3)
@@ -113,7 +122,7 @@ class TestChatbotDelivery(unittest.TestCase):
         mock_session_cls.return_value = mock_session
 
         cb = ChatbotDelivery()
-        result = asyncio.get_event_loop().run_until_complete(cb.send("body"))
+        result = asyncio.run(cb.send("body"))
 
         self.assertEqual(result["status"], "failed")
 
@@ -135,9 +144,7 @@ class TestChatbotDelivery(unittest.TestCase):
         mock_session_cls.return_value = mock_session
 
         cb = ChatbotDelivery()
-        result = asyncio.get_event_loop().run_until_complete(
-            cb.send_html("<h1>report</h1>", title="HTML")
-        )
+        result = asyncio.run(cb.send_html("<h1>report</h1>", title="HTML"))
 
         self.assertEqual(result["status"], "delivered")
         call_kwargs = mock_session.post.call_args
@@ -182,9 +189,7 @@ class TestEmailDelivery(unittest.TestCase):
         mock_smtp_cls.return_value = mock_client
 
         ed = EmailDelivery(ssl_enabled=True)
-        result = asyncio.get_event_loop().run_until_complete(
-            ed.send("user@corp.ru", "Subject", "<p>body</p>", is_html=True)
-        )
+        result = asyncio.run(ed.send("user@corp.ru", "Subject", "<p>body</p>", is_html=True))
 
         self.assertEqual(result["status"], "delivered")
         self.assertIn("message_id", result)
@@ -202,9 +207,7 @@ class TestEmailDelivery(unittest.TestCase):
         mock_smtp_cls.return_value = mock_client
 
         ed = EmailDelivery(ssl_enabled=False, port=587)
-        result = asyncio.get_event_loop().run_until_complete(
-            ed.send("user@corp.ru", "Subject", "plain body")
-        )
+        result = asyncio.run(ed.send("user@corp.ru", "Subject", "plain body"))
 
         self.assertEqual(result["status"], "delivered")
 
@@ -214,18 +217,12 @@ class TestEmailDelivery(unittest.TestCase):
         from delivery.email_delivery import EmailDelivery
 
         mock_client = AsyncMock()
-        mock_client.__aenter__ = AsyncMock(
-            side_effect=[
-                OSError("SMTP error"),
-                OSError("SMTP error"),
-                OSError("SMTP error"),
-            ]
-        )
+        mock_client.__aenter__ = AsyncMock(side_effect=OSError("SMTP error"))
         mock_client.__aexit__ = AsyncMock(return_value=None)
         mock_smtp_cls.return_value = mock_client
 
         ed = EmailDelivery()
-        result = asyncio.get_event_loop().run_until_complete(
+        result = asyncio.run(
             ed.send("user@corp.ru", "Subject", "body")
         )
 
@@ -244,14 +241,12 @@ class TestEmailDelivery(unittest.TestCase):
         mock_smtp_cls.return_value = mock_client
 
         ed = EmailDelivery()
-        results = asyncio.get_event_loop().run_until_complete(
-            ed.send_bulk(
+        results = asyncio.run(ed.send_bulk(
                 ["a@corp.ru", "b@corp.ru"],
                 "Subject",
                 "<p>body</p>",
                 is_html=True,
-            )
-        )
+            ))
 
         self.assertEqual(len(results), 2)
         for r in results:
@@ -299,9 +294,7 @@ class TestEmailDelivery(unittest.TestCase):
                 "mime_type": "application/pdf",
             }
         ]
-        result = asyncio.get_event_loop().run_until_complete(
-            ed.send("user@corp.ru", "Report", "<p>attached</p>", attachments=attachments)
-        )
+        result = asyncio.run(ed.send("user@corp.ru", "Report", "<p>attached</p>", attachments=attachments))
 
         self.assertEqual(result["status"], "delivered")
 

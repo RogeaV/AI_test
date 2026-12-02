@@ -122,8 +122,42 @@ class PollingService:
             logger.exception("Failed to mark emails as read via IMAP")
 
     def _extract_id(self, raw_email):
-        """Extract a stable ID string from raw email bytes."""
-        return raw_email[:40].hex() if isinstance(raw_email, (bytes, bytearray)) else str(raw_email)[:40]
+        """Extract a stable ID string from raw email bytes.
+        
+        First priority: Message-ID header. Fallback: hash of body content.
+        """
+        if isinstance(raw_email, (bytes, bytearray)):
+            try:
+                msg = BytesParser(policy=DEFAULT).parsebytes(raw_email)
+                message_id = msg.get("Message-ID")
+                if message_id:
+                    return message_id.strip()
+            except Exception:
+                pass
+            # Fallback to body hash for emails without Message-ID header
+            from email.policy import DEFAULT as EMAIL_DEFAULT
+            try:
+                msg = BytesParser(policy=EMAIL_DEFAULT).parsebytes(raw_email)
+                body = ""
+                if msg.is_multipart():
+                    for part in msg.walk():
+                        ct = part.get_content_type()
+                        if ct == "text/plain":
+                            payload = part.get_payload(decode=True)
+                            if payload:
+                                charset = part.get_content_charset("utf-8")
+                                body += payload.decode(charset, errors="replace")
+                else:
+                    payload = msg.get_payload(decode=True)
+                    if payload:
+                        charset = msg.get_content_charset("utf-8")
+                        body = payload.decode(charset, errors="replace")
+                import hashlib
+                return "fallback:" + hashlib.sha256(body.encode()).hexdigest()[:32]
+            except Exception:
+                pass
+            return raw_email[:40].hex()
+        return str(raw_email)[:40]
 
     def _extract_from(self, raw_email):
         """Best-effort extraction of From header for hash computation."""

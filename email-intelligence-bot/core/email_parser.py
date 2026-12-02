@@ -84,12 +84,17 @@ def _determine_priority(body, subject, mentions):
     if mentions:
         return "urgent"
 
+    # Check low priority keywords first — if found, skip further checks
+    if any(kw in text for kw in priority_keywords.get("low", [])):
+        return "normal"
+
+    # Check escalation keywords before priority_keywords to avoid false-positives
+    if has_escalation:
+        return "high"
+
     for level in ["urgent", "high"]:
         if any(kw in text for kw in priority_keywords.get(level, [])):
             return level
-
-    if has_escalation:
-        return "high"
 
     return "normal"
 

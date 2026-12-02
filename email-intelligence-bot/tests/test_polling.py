@@ -2,8 +2,13 @@
 
 import asyncio
 import imaplib
+import os
+import sys
 import unittest
 from unittest.mock import MagicMock, patch
+
+# Ensure parent directory is on sys.path so `core.polling_service` can be resolved
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 
 class TestPollingServiceMock(unittest.TestCase):
@@ -33,30 +38,25 @@ class TestPollingServiceMock(unittest.TestCase):
         service.stop()
         self.assertFalse(service.is_running)
 
-    @patch("core.polling_service.imaplib")
-    def test_fetch_emails_with_retry_on_failure(self, mock_imaplib):
+    @patch("imaplib.IMAP4_SSL")
+    def test_fetch_emails_with_retry_on_failure(self, mock_imap_cls):
         mock_conn = MagicMock()
         mock_conn.search.return_value = ("OK", [b""])
-        mock_imaplib.IMAP4_SSL.return_value = mock_conn
+        mock_imap_cls.return_value = mock_conn
 
         service = PollingServiceMockTest.make_service()
-        import asyncio
-        emails = asyncio.get_event_loop().run_until_complete(
-            service._fetch_emails_with_retry()
-        )
+        emails = asyncio.run(service._fetch_emails_with_retry())
         self.assertEqual(emails, [])
 
-    @patch("core.polling_service.imaplib")
-    def test_fetch_empty_mailbox(self, mock_imaplib):
+    @patch("imaplib.IMAP4_SSL")
+    def test_fetch_empty_mailbox(self, mock_imap_cls):
         mock_conn = MagicMock()
         mock_conn.search.return_value = ("OK", [b""])
         mock_conn.login.return_value = (OK,)
-        mock_imaplib.IMAP4_SSL.return_value = mock_conn
+        mock_imap_cls.return_value = mock_conn
 
         service = PollingServiceMockTest.make_service()
-        emails = asyncio.get_event_loop().run_until_complete(
-            service._fetch_emails_with_retry()
-        )
+        emails = asyncio.run(service._fetch_emails_with_retry())
         self.assertEqual(emails, [])
 
 
@@ -152,10 +152,8 @@ class TestPollingServiceRetry(unittest.TestCase):
             raise imaplib.IMAP4.error("connection refused")
 
         with patch.object(service, "_do_connect", side_effect=failing_connect):
-            loop = asyncio.new_event_loop()
             with self.assertRaises(imaplib.IMAP4.error):
-                loop.run_until_complete(service._fetch_emails_with_retry())
-            loop.close()
+                asyncio.run(service._fetch_emails_with_retry())
 
         self.assertEqual(call_count, service.retry_attempts)
 
