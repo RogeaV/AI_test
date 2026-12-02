@@ -1,0 +1,97 @@
+# Email Intelligence Bot Configuration
+
+app:
+  name: "Email Intelligence Bot"
+  version: "1.0.0"
+  language: "ru"
+  environment: "production"
+
+polling:
+  interval_seconds: 300
+  max_emails_per_poll: 20
+  retry_attempts: 3
+  retry_delay_seconds: 60
+
+imap:
+  server: "imap.corporate-domain.ru"
+  port: 993
+  ssl: true
+  username: "${IMAP_USERNAME}"
+  password: "${IMAP_PASSWORD}"
+  folder: "INBOX"
+  idle_timeout: 30
+
+smtp:
+  enabled: true
+  server: "smtp.corporate-domain.ru"
+  port: 465
+  ssl: true
+  username: "${SMTP_USERNAME}"
+  password: "${SMTP_PASSWORD}"
+  sender_name: "AI Assistant"
+
+claude:
+  api_key: "${CLAUDE_API_KEY}"
+  model: "claude-sonnet-4-20250514"
+  max_tokens: 4096
+  temperature: 0.3
+  timeout_seconds: 30
+
+cache:
+  enabled: true
+  db_path: "./data/cache.db"
+  ttl_hours: 24
+  max_size_mb: 100
+
+chatbot:
+  enabled: true
+  bot_token: "${EXPRESS_BOT_TOKEN}"
+  webhook_url: "https://express-bot.corp/webhook"
+  allowed_users: ["user@corp-domain.ru"]
+
+delivery:
+  primary_method: "chatbot"
+  fallback_method: "email"
+  email_recipients: ["user@corp-domain.ru"]
+  chatbot_channel: "ai-assistant"
+
+analysis:
+  focus_areas:
+    - "actions_required"
+    - "deadlines"
+    - "suggestions"
+    - "sentiment"
+  priority_keywords:
+    - "срочно"
+    - "важно"
+    - "дедлайн"
+    - "проверить"
+    - "подтвердить"
+  ignore_patterns:
+    - "^Re:"
+    - "automated notification"
+    - "no-reply@"
+
+logging:
+  level: "info"
+  file: "./logs/bot.log"
+  max_size_mb: 50
+  rotation_days: 7
+
+security:
+  token_encryption: "aes-256-gcm"
+  password_rotation_days: 90
+  max_failed_attempts: 5
+  lockout_minutes: 30
+
+database:
+  type: "sqlite"
+  path: "./data/bot.db"
+  timeout: 30
+
+system:
+  timezone: "Europe/Moscow"
+  work_hours:
+    start: "09:00"
+    end: "18:00"
+  weekend_days: ["saturday", "sunday"]
