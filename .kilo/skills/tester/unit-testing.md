@@ -2,45 +2,46 @@
 # Used by: tester
 
 ## Purpose
-Write and manage unit tests for individual components and functions.
+Design and write unit tests for individual functions, methods, and classes.
 
-## Test writing guidelines
+## Test design principles
+1. **AAA pattern**: Arrange → Act → Assert
+2. **One assertion per concept**: Each test verifies one behavior
+3. **Descriptive names**: `test_methodname_condition_expected_result`
+4. **Deterministic**: No randomness, no external dependencies, repeatable
 
-### Test structure (AAA pattern)
+## Unit test structure
+```python
+def test_create_user_invalid_email():
+    # Arrange
+    service = UserService(repo=MockRepo())
+    
+    # Act & Assert
+    with pytest.raises(ValidationError) as exc:
+        service.create_user({"email": "invalid"})
+    
+    assert "Invalid email format" in str(exc.value)
 ```
-Given: [preconditions]
-When: [action]
-Then: [expected outcome]
-```
 
-### Naming convention
-`test_<scenario>_<when>_<expected>`
-Example: `test_user_login_with_invalid_password_returns_error`
+## Coverage targets
+- **Critical paths**: 90%+ coverage required
+- **Core business logic**: 80%+ coverage required
+- **Utilities/helpers**: 60%+ minimum
+- **Edge cases**: Every public method must have boundary-value tests
 
-### What to test
-- All public methods/functions
-- Edge cases (empty, null, max values, etc.)
-- Error paths and exception handling
-- Boundary conditions
-- Business rules validation
+## What to test
+- Valid inputs → expected output
+- Invalid inputs → proper error/exception
+- Boundary values (min, max, empty, null)
+- State transitions
+- Error recovery paths
 
-### What NOT to test
-- Framework/library behavior
-- Simple getters/setters without logic
-- Things that are tested at integration level
+## What NOT to mock
+- Domain logic that is under test
+- Third-party libraries unless external call (use real implementation when feasible)
 
-### Test isolation
-- Each test must be independent
-- Use fixtures for shared setup
-- Mock external dependencies (DB, network, filesystem)
-- Never rely on test execution order
-
-## Example structure
-```
-describe("ComponentName"):
-  describe("methodName"):
-    - should return expected_value when input is valid
-    - should throw error when input is invalid
-    - should handle edge case: empty_input
-    - should handle edge case: max_value
-```
+## Common anti-patterns to avoid
+- Testing implementation details instead of behavior
+- Tests that depend on execution order
+- Assertions in loops without clear per-iteration intent
+- Using assertions for input validation (use preconditions)

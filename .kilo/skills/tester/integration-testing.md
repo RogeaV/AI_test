@@ -2,34 +2,41 @@
 # Used by: tester
 
 ## Purpose
-Write and manage integration tests that verify component interactions.
+Verify that system components work correctly together when integrated.
 
-## What to test at integration level
-- Module/component boundaries
-- API endpoints (request/response cycle)
-- Database operations (CRUD, queries)
-- External service communication
-- File I/O operations
-- Event/message processing
+## Integration test levels
+| Level | Scope | Example |
+|-------|-------|---------|
+| Module-to-module | Two or more adjacent modules | Service + Repository |
+| Service-to-service | External service calls | App + Database, App + Cache |
+| Full pipeline | Complete request flow | HTTP → Controller → Service → DB |
 
-## Test strategies
-- **Test pyramid**: More unit tests, fewer integration tests
-- **Test doubles**: Use real DB in test containers, mock external services
-- **Setup/teardown**: Clean state for each test
-- **Fixtures**: Reusable test data sets
+## Design principles
+1. Use real dependencies where possible (testcontainers, in-memory databases)
+2. Isolate integration tests from unit tests (different test directory/class)
+3. Clean up state after each test (transaction rollback, fixtures)
+4. Test the contract/interface between components, not internal behavior
 
-## Integration test checklist
-- [ ] All components involved in the flow are tested together
-- [ ] Test data is isolated per test (no cross-contamination)
-- [ ] Cleanup happens after each test
-- [ ] Network calls are mocked or use test containers
-- [ ] Database uses separate test schema
-
-## Common patterns
+## Common test scenarios
+```yaml
+scenarios:
+  happy_path: "Normal flow with valid inputs"
+  error_propagation: "Errors bubble through layers correctly"
+  timeout_handling: "Timeouts propagate and are handled"
+  connection_pool: "Pool exhaustion handled gracefully"
+  concurrent_access: "Race conditions in shared resources"
+  data_consistency: "Transactions commit/rollback atomically"
 ```
-integration_test("feature"):
-  setup: clean_state_with_data
-  execute: trigger_feature()
-  verify: all_expected_changes()
-  teardown: cleanup_resources()
-```
+
+## Test infrastructure
+- **In-memory databases**: H2, SQLite for SQL layers
+- **Test containers**: Docker containers for real DB/Redis/etc.
+- **Wire mocks**: Intercept HTTP/gRPC calls to external services
+- **Fixtures**: Reusable test data setup with cleanup hooks
+
+## Rules
+- Integration tests are slower — group by component stability
+- Never depend on test execution order between integration tests
+- Use separate database per test or wrap in transaction
+- Mock only the system boundary, not internal components
+- Document which external dependencies are required

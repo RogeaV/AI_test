@@ -2,43 +2,64 @@
 # Used by: tester
 
 ## Purpose
-Create test doubles (mocks, stubs, fakes) to isolate code under test.
+Control dependencies during testing to isolate the unit under test.
 
-## Test double types
+## When to mock
+- External services (APIs, databases, file systems)
+- Time-dependent behavior (use frozen time instead)
+- Non-deterministic behavior (random, UUID generation)
+- Slow operations (network calls, heavy computation)
 
-### Stub
-- Provides predetermined responses
-- Used for dependencies that return data
-- Doesn't verify interactions
+## Mock types
+| Type | Purpose | Example |
+|------|---------|---------|
+| **Stub** | Provide return values | `db.get() → null` |
+| **Mock** | Verify interactions | `verify(repo.save(), times=1)` |
+| **Fake** | Lightweight real implementation | In-memory database, fake email sender |
+| **Spy** | Record calls on real object | Wrap real service, assert call count |
 
-### Mock
-- Verifies interactions (called with what args, how many times)
-- Used to assert dependency calls
-- Raises errors if expectations not met
+## Common stub patterns
+```python
+# Stub: provide return values
+def make_user_service():
+    repo = Mock()
+    repo.get.return_value = User(id=1, name="test")
+    return UserService(repo)
 
-### Fake
-- Working implementation with simplified logic
-- E.g., in-memory database instead of real DB
-- Used when full mock is too complex
+# Spy: verify interactions
+repo = Mock(spec=UserRepository)
+service.create_user(data)
+repo.save.assert_called_once()
+```
 
-## Selection rules
-| Need | Use |
-|------|-----|
-| Provide data for SUT | Stub |
-| Verify calls were made | Mock |
-| Simulate dependency behavior | Fake |
-| External API | Mock with recorded responses |
-| Database | Test container or in-memory DB |
+## Verify patterns
+```python
+# Exact call
+mock.method.assert_called_with(arg1, arg2)
 
-## Mocking best practices
-- Prefer real dependencies when easy (test containers > mocks)
-- Mock only external/unstable dependencies
-- Keep mocks close to the production interface
-- Don't mock the SUT itself
-- Use fixture files for complex data responses
+# At least once
+mock.method.assert_called_once()
+
+# Never called
+mock.method.assert_not_called()
+
+# Call count
+assert mock.method.call_count == 3
+
+# With any args
+mock.method.assert_called_with(...)
+```
+
+## Rules
+- Mock at the boundary of your system, not inside it
+- Prefer fakes over mocks when feasible (more realistic)
+- Don't mock everything — only what's hard to control or slow
+- Verify behavior, not implementation details
+- Keep mocks simple; complex mocks indicate design problems
+- Use dependency injection to make mocking possible
 
 ## Anti-patterns to avoid
-- Mock hell: too many mocks make tests fragile
-- Over-specifying expectations on mocks
-- Mocking internals instead of public interfaces
-- Tests that only verify the mock, not the SUT
+- Mocking the object under test
+- Creating mocks that require maintenance burden
+- Using mocks to hide missing assertions
+- Over-specifying interaction expectations (use verifications sparingly)
