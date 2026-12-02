@@ -46,7 +46,7 @@ class EmailDelivery:
         timeout_seconds: int = 30,
     ) -> None:
         self._server = server or resolve_required("SMTP_SERVER")
-        self._port = port or self._infer_port(ssl_enabled)
+        self._port = port or _infer_port(ssl_enabled)
         self._username = username or resolve_required("SMTP_USERNAME")
         self._password = password or resolve_required("SMTP_PASSWORD")
         self._sender_name = sender_name

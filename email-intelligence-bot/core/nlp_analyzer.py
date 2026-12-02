@@ -128,6 +128,7 @@ class NLPAnalyzer:
             "mentions": mentions,
             "action_items": action_items,
             "deadlines": deadlines_list,
+            "recommendations": recommendations,
             "focus_areas": {
                 "actions_required": len(action_items),
                 "deadlines": has_deadlines,
