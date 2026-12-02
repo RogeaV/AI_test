@@ -74,14 +74,15 @@ class NLPAnalyzer:
             return self._analyze_mock(email_data)
 
         result.setdefault("priority", email_data.get("priority", "normal"))
-        result["focus_areas"] = {
-            "actions_required": len(result.get("action_items", [])),
-            "deadlines": any(
-                kw in body.lower() for kw in ["deadline", "дедлайн"]
-            ),
-            "suggestions": len(result.get("recommendations", [])),
-            "sentiment": result.get("sentiment", "neutral"),
-        }
+        # Normalize focus_areas: Claude may return deadlines as bool or list
+        fa = result.get("focus_areas", {})
+        if isinstance(fa.get("deadlines"), bool):
+            fa["deadlines"] = [body.lower()] if fa["deadlines"] else []
+        elif not isinstance(fa.get("deadlines"), list):
+            fa["deadlines"] = []
+        # Normalize actions → action_items for downstream consumers
+        if "actions" in result and "action_items" not in result:
+            result["action_items"] = result["actions"]
         return result
 
     @staticmethod
@@ -117,15 +118,19 @@ class NLPAnalyzer:
             if any(kw in line.lower() for kw in action_keywords) and len(line) > 10:
                 action_items.append(line[:200])
 
+        # Normalize deadlines from bool to list of strings
+        has_deadlines = any(kw in body.lower() for kw in ["deadline", "дедлайн"])
+        deadlines_list = [body] if has_deadlines else []
+
         return {
             "sentiment": sentiment,
             "priority": priority,
             "mentions": mentions,
-            "recommendations": recommendations,
             "action_items": action_items,
+            "deadlines": deadlines_list,
             "focus_areas": {
                 "actions_required": len(action_items),
-                "deadlines": any(kw in body.lower() for kw in ["deadline", "дедлайн"]),
+                "deadlines": has_deadlines,
                 "suggestions": len(recommendations),
                 "sentiment": sentiment,
             },

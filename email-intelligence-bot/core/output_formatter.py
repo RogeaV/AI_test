@@ -53,11 +53,11 @@ class OutputFormatter:
             f"**🔥 Приоритет:** {analysis.get('priority', 'medium')}",
         ]
 
-        actions = analysis.get("actions", [])
-        if actions:
+        action_items = analysis.get("action_items", [])
+        if action_items:
             lines.append("")
             lines.append("**⚡ Действия:**")
-            for i, action in enumerate(actions, 1):
+            for i, action in enumerate(action_items, 1):
                 lines.append(f"   {i}. {action}")
 
         deadlines = analysis.get("deadlines", [])
@@ -65,15 +65,19 @@ class OutputFormatter:
             lines.append("")
             lines.append("**📅 Дедлайны:**")
             for dl in deadlines:
-                lines.append(f"   • {dl}")
+                dl_str = str(dl) if not isinstance(dl, str) else dl
+                lines.append(f"   • {dl_str[:200]}")
 
-        key_points = analysis.get("key_points", [])
-        if key_points:
+        focus_areas = analysis.get("focus_areas", {})
+        mentions = analysis.get("mentions", [])
+        if mentions:
             lines.append("")
-            lines.append("**💡 Ключевые моменты:**")
-            for kp in key_points[:5]:
-                display = kp.replace("\n", " ")[:200]
-                lines.append(f"   • {display}")
+            lines.append("**👥 Упоминания:**")
+            for m in mentions:
+                lines.append(f"   • {m}")
+
+        if isinstance(focus_areas, dict) and focus_areas.get("deadlines"):
+            pass  # deadlines already shown above
 
         rec = analysis.get("recommended_response", "")
         if rec:
@@ -105,16 +109,17 @@ class OutputFormatter:
         """
         ts = f"<p>🕐 <i>{html.escape(str(date))}</i></p>" if date else ""
 
-        actions_html = self._render_section(
-            "⚡ Действия", analysis.get("actions", [])
+        action_items_html = self._render_section(
+            "⚡ Действия", [str(a) for a in analysis.get("action_items", [])]
         )
-        deadlines_html = self._render_section(
-            "📅 Дедлайны", analysis.get("deadlines", [])
-        )
-        key_points_html = self._render_section(
-            "💡 Ключевые моменты",
-            [p.replace("\n", " ")[:200] for p in analysis.get("key_points", [])],
-        )
+        deadlines_items = [
+            str(dl)[:200] for dl in analysis.get("deadlines", [])
+        ]
+        deadlines_html = self._render_section("📅 Дедлайны", deadlines_items)
+        mentions = analysis.get("mentions", [])
+        mentions_html = self._render_section(
+            "👥 Упоминания", [str(m) for m in mentions]
+        ) if mentions else ""
 
         rec = analysis.get("recommended_response", "")
         rec_html = f"<p><strong>💬 Рекомендация:</strong><br>{html.escape(rec)}</p>" if rec else ""
@@ -145,9 +150,9 @@ class OutputFormatter:
 <tr><td>Приоритет</td><td>{html.escape(str(analysis.get('priority', 'medium')))}</td></tr>
 </table>
 
-{actions_html}
+{action_items_html}
 {deadlines_html}
-{key_points_html}
+{mentions_html}
 {rec_html}
 </body>
 </html>"""

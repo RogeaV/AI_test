@@ -1,3 +1,6 @@
+from email.message import Message
+from email.parser import BytesParser, Parser
+from email.policy import DEFAULT
 import argparse
 import asyncio
 import imaplib
@@ -69,31 +72,74 @@ def cmd_start(args):
     config = _resolve_config()
     logger = setup_logging(config)
     polling_interval = config.get("polling", {}).get("interval_seconds", 300)
-    logger.info("Starting Email Intelligence Bot (poll interval: %ds)", polling_interval)
-
-    loop = asyncio.new_event_loop()
-    stopping = asyncio.Event()
-
-    def _handle_signal(sig):
-        logger.info("Received signal %s, shutting down...", sig)
-        stopping.set()
-
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        try:
-            loop.add_signal_handler(sig, _handle_signal, sig)
-        except NotImplementedError:
-            pass
+    imap_cfg = config.get("imap", {})
+    polling_cfg = config.get("polling", {})
 
     async def _run():
-        logger.info("Polling service initialized")
-        await asyncio.sleep(1)
-        stopping.set()
-        logger.info("Standalone start test complete")
+        # 1. Initialize cache
+        from core.cache import EmailCache
+        cache = EmailCache()
+        await cache.initialize()
+        logger.info("EmailCache initialized")
 
+        # 2. Create and start PollingService with cache wired in
+        from core.polling_service import PollingService
+        svc = PollingService(imap_cfg, polling_cfg)
+        svc.cache = cache
+
+        async def _on_emails(raw_emails):
+            logger.info("Received %d emails from poll cycle", len(raw_emails))
+            for raw in raw_emails:
+                try:
+                    msg = BytesParser(policy=DEFAULT).parsebytes(raw)
+                    logger.info(
+                        "  From: %s | Subject: %s",
+                        msg.get("From", "unknown"),
+                        msg.get("Subject", "unknown"),
+                    )
+                except Exception:
+                    logger.warning("Could not parse email from poll", exc_info=True)
+
+        # 3. Run polling loop with graceful shutdown via signal handlers
+        stop_event = asyncio.Event()
+
+        def _handle_signal(sig):
+            logger.info("Received signal %s, initiating shutdown...", sig)
+            stop_event.set()
+            svc.stop()
+
+        loop = asyncio.get_running_loop()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.add_signal_handler(sig, _handle_signal, sig)
+            except NotImplementedError:
+                pass
+
+        logger.info("Starting Email Intelligence Bot (poll interval: %ds)", polling_cfg.get("interval_seconds", 300))
+
+        # Run the service's internal polling loop concurrently
+        poll_task = asyncio.create_task(svc.start(_on_emails))
+
+        # Wait until shutdown signal or timeout
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=polling_interval * 10)
+        except (asyncio.TimeoutError, KeyboardInterrupt):
+            logger.info("Poll loop ended")
+
+        svc.stop()
+        poll_task.cancel()
+        try:
+            await poll_task
+        except asyncio.CancelledError:
+            pass
+
+        # Clean up IMAP connection if still open
+        await cache.cleanup_expired()
+        logger.info("Email Intelligence Bot shut down gracefully")
+
+    loop = asyncio.new_event_loop()
     try:
-        loop.run_until_complete(asyncio.wait_for(_run(), timeout=polling_interval + 5))
-    except (asyncio.TimeoutError, KeyboardInterrupt):
-        pass
+        loop.run_until_complete(_run())
     finally:
         tasks = [t for t in asyncio.all_tasks(loop) if t is not asyncio.current_task()]
         if tasks:

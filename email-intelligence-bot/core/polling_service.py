@@ -33,6 +33,7 @@ class PollingService:
 
         self._running = False
         self._imap: imaplib.IMAP4_SSL | None = None
+        self.cache: Any = None
 
     @property
     def is_running(self) -> bool:
@@ -65,10 +66,72 @@ class PollingService:
         email_list = await self._fetch_emails_with_retry()
         if not email_list:
             return
+
+        # Deduplicate via cache before dispatching
+        if self.cache:
+            valid_emails = []
+            for raw in email_list:
+                eid = self._extract_id(raw)
+                is_dup = False
+                if asyncio.iscoroutinefunction(self.cache.is_duplicate):
+                    is_dup = await self.cache.is_duplicate(eid)
+                else:
+                    is_dup = self.cache.is_duplicate_sync(eid)
+                if not is_dup:
+                    valid_emails.append(raw)
+            email_list = valid_emails
+
+        if not email_list:
+            logger.info("No new emails after deduplication")
+            return
+
         try:
             await callback(email_list)
         except Exception:
             logger.exception("Error in post-poll callback")
+
+        # Mark processed emails as read via IMAP STORE +FLAGS \SEEN
+        if self.cache and email_list:
+            await self._mark_as_read(email_list)
+
+    async def _mark_as_read(self, email_list):
+        """Mark emails as read using IMAP STORE command."""
+        loop = asyncio.get_event_loop()
+        seen_ids = []
+        for raw in email_list:
+            eid = self._extract_id(raw)
+            if eid:
+                seen_ids.append(eid)
+                # Record in cache so future polls skip it
+                hash_val = await self.cache.compute_email_hash(
+                    "", self._extract_from(raw), ""
+                )
+                await self.cache.store_email(eid, hash_val)
+
+        if not seen_ids or not self._imap:
+            return
+
+        email_ids_str = ",".join(seen_ids)
+        try:
+            await loop.run_in_executor(
+                None,
+                lambda: self._imap.store(email_ids_str, "+FLAGS", "\\SEEN"),
+            )
+            logger.info("Marked %d emails as read via IMAP STORE", len(seen_ids))
+        except Exception:
+            logger.exception("Failed to mark emails as read via IMAP")
+
+    def _extract_id(self, raw_email):
+        """Extract a stable ID string from raw email bytes."""
+        return raw_email[:40].hex() if isinstance(raw_email, (bytes, bytearray)) else str(raw_email)[:40]
+
+    def _extract_from(self, raw_email):
+        """Best-effort extraction of From header for hash computation."""
+        try:
+            msg = BytesParser(policy=DEFAULT).parsebytes(raw_email)
+            return msg.get("From", "")
+        except Exception:
+            return ""
 
     async def _fetch_emails_with_retry(self):
         """Fetch unseen emails with retry logic."""
