@@ -520,6 +520,46 @@ It's a great way to learn.
 * [**Rust**: _WebGL + Rust: Basic Water Tutorial_](https://www.chinedufn.com/3d-webgl-basic-water-tutorial/)
 * [**TypeScript**: _Tiny Package Manager: Learn how npm or Yarn works_](https://github.com/g-plane/tiny-package-manager)
 
+#### Agent Factory — Multi-Agent Collaboration System
+
+* [**YAML**: _Agent Factory: Orchestrating Analyst → Architect → Developer → Reviewer → Tester workflow_](.kilo/factory-config.yaml)
+
+A structured agent factory system with 5 specialized agents:
+
+- **Analyst** — Receives raw tasks, performs analysis, outputs structured requirements
+- **Architect** — Designs architecture and technology stack from requirements
+- **Developer** — Implements the solution following the architecture
+- **Code Reviewer** — Reviews code for quality, security, and correctness
+- **Auto-Tester** — Creates and runs automated tests
+
+Each agent has configuration (`config.yaml`), rules (`rules/main.md`), and specialized skills. Agents communicate via structured messages and escalate critical questions to the user.
+
+##### Structure
+```
+.kilo/
+├── factory-config.yaml              # Workflow orchestration
+├── agents/
+│   ├── analyst/                     # Analysis phase
+│   ├── architect/                   # Design phase
+│   ├── developer/                   # Implementation phase
+│   ├── reviewer/                    # Quality assurance
+│   └── tester/                      # Automated testing
+└── skills/
+    ├── shared/                      # Cross-cutting skills
+    ├── analyst/                     # Requirement analysis, risk assessment
+    ├── architect/                   # System design, API design, tech selection
+    ├── developer/                   # Code structure, error handling, logging
+    ├── reviewer/                    # Code review checklist, security audit
+    └── tester/                      # Unit/integration/E2E testing
+```
+
+##### Workflow
+```
+User → [Analyst] → [Architect] → [Developer] → [Reviewer] → [Tester]
+                                    ↑              ↓
+                                    ←←← (reject if needed, max 3x)
+```
+
 ## Contribute
 * Submissions welcome, just send a PR, or [create an issue](https://github.com/codecrafters-io/build-your-own-x/issues/new)
 * Help us review [pending submissions](https://github.com/codecrafters-io/build-your-own-x/issues) by leaving comments and "reactions"

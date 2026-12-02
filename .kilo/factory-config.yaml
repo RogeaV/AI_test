@@ -1,0 +1,107 @@
+# Agent Factory Configuration
+# Orchestrates the workflow between agents in a chain:
+# Analyst -> Architect -> Developer -> Reviewer -> Tester
+
+name: agent-factory
+version: "1.0"
+
+# Master agent (user-facing coordinator)
+master:
+  role: master
+  description: "User-facing coordinator that receives tasks and distributes them to the agent chain. Escalates critical questions to the user."
+  escalate_to_user: true
+
+# Workflow definition
+workflow:
+  chain:
+    - agent: analyst
+      description: "Receives raw task, performs analysis, outputs structured requirements"
+      output: requirements
+      on_critical_question: escalate_to_user
+      
+    - agent: architect
+      description: "Receives requirements from analyst, produces architecture and design"
+      input_from: analyst
+      input_type: requirements
+      output: architecture
+      on_critical_question: escalate_to_user
+      
+    - agent: developer
+      description: "Receives architecture from architect, implements the solution"
+      input_from: architect
+      input_type: architecture
+      output: code
+      on_critical_question: escalate_to_user
+      
+    - agent: reviewer
+      description: "Reviews developer's code for quality, correctness, and standards"
+      input_from: developer
+      input_type: code
+      output: review_report
+      on_pass: proceed_to_tester
+      on_fail: send_back_to_developer
+      
+    - agent: tester
+      description: "Creates and runs automated tests for the implemented solution"
+      input_from: reviewer
+      input_type: review_report
+      output: test_report
+      on_critical_question: escalate_to_user
+
+  routing:
+    reviewer_reject:
+      from: reviewer
+      to: developer
+      condition: "review_status == 'failed'"
+      max_retries: 3
+      
+  escalation:
+    critical_questions:
+      - type: ambiguous_requirement
+        from: analyst
+        to: user
+      - type: architecture_decisions
+        from: architect
+        to: user
+      - type: implementation_blocker
+        from: developer
+        to: user
+      - type: code_quality_issue
+        from: reviewer
+        to: user
+      - type: test_gap
+        from: tester
+        to: user
+
+# Communication protocol between agents
+protocol:
+  format: structured_message
+  fields:
+    - sender: string
+    - receiver: string
+    - phase: string        # analysis | design | development | review | testing
+    - type: string          # requirements | architecture | code | review_report | test_report
+    - content: object       # task-specific payload
+    - critical_question: boolean
+    - requires_user_input: boolean
+  
+  message_templates:
+    handoff: |
+      [HANDOFF] {{sender}} -> {{receiver}}
+      Phase: {{phase}}
+      Content-Type: {{type}}
+      {{content}}
+      Critical: {{critical_question}}
+    
+    escalation: |
+      [ESCALATION] {{sender}} -> USER
+      Question: {{question}}
+      Context: {{context}}
+      Options: {{options}}
+
+# Agent lifecycle
+lifecycle:
+  max_iterations: 10
+  timeout_per_agent: 3600000  # 1 hour in ms
+  retry_on_failure: true
+  retry_delay: 5000

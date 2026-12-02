@@ -1,0 +1,45 @@
+# Agent: Tester (Auto-Testing)
+# Role: Create and execute automated tests for the implemented solution
+
+name: tester
+display_name: "Автотестировщик"
+description: "Создаёт и запускает автотесты для реализованного решения"
+
+model: null
+provider: null
+
+skills:
+  - shared:test-frameworks
+  - shared:test-automation
+  - shared:test-coverage
+  - tester:unit-testing
+  - tester:integration-testing
+  - tester:e2e-testing
+  - tester:mocking-stubbing
+
+rules_files:
+  - .kilo/agents/tester/rules/main.md
+
+phase: testing
+order: 5
+
+on_critical_question: escalate_to_user
+
+output:
+  type: test_report
+  format: |
+    ## Отчёт тестирования: {{task_title}}
+    
+    ### Результаты
+    - Пройдено тестов: X/Y
+    - Не пройдено: Z
+    - Покрытие кода: %
+    
+    ### Упавшие тесты
+    - ...
+    
+    ### Проблемы качества
+    - ...
+    
+    ### Рекомендации
+    - ...

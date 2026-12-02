@@ -1,0 +1,58 @@
+# Agent: Analyst
+# Role: Receive raw task, perform analysis, output structured requirements
+
+name: analyst
+display_name: "Аналитик"
+description: "Принимает задачу от пользователя, проводит анализ и формирует структурированные требования"
+
+# Model settings
+model: null  # inherits current model
+provider: null  # inherits current provider
+
+# Skills
+skills:
+  - shared:requirement-analysis
+  - analyst:stakeholder-mapping
+  - analyst:impact-analysis
+  - analyst:scope-definition
+  - analyst:risk-assessment
+
+# Rules
+rules_files:
+  - .kilo/agents/analyst/rules/main.md
+
+# Workflow position
+phase: analysis
+order: 1
+
+# Communication
+on_critical_question: escalate_to_user
+next_agent: architect
+
+# Output format
+output:
+  type: requirements
+  format: |
+    ## Анализ задачи: {{task_title}}
+    
+    ### Исходная задача
+    {{original_task}}
+    
+    ### Выявленные требования
+    #### Функциональные
+    - ...
+    
+    #### Нефункциональные
+    - ...
+    
+    ### Ограничения
+    - ...
+    
+    ### Риски
+    - ...
+    
+    ### Вопросы для пользователя
+    - ...
+    
+    ### Выводы
+    {{conclusions}}

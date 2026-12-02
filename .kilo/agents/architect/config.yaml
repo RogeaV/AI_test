@@ -1,0 +1,59 @@
+# Agent: Architect
+# Role: Receive requirements from analyst, produce architecture and design
+
+name: architect
+display_name: "Архитектор"
+description: "Принимает требования от аналитика, проектирует архитектуру и техническое решение"
+
+model: null
+provider: null
+
+skills:
+  - shared:system-design
+  - shared:design-patterns
+  - architect:data-modeling
+  - architect:api-design
+  - architect:tech-selection
+  - architect:performance-planning
+
+rules_files:
+  - .kilo/agents/architect/rules/main.md
+
+phase: design
+order: 2
+
+on_critical_question: escalate_to_user
+next_agent: developer
+
+output:
+  type: architecture
+  format: |
+    ## Архитектура: {{task_title}}
+    
+    ### Обзор решения
+    {{overview}}
+    
+    ### Технологический стек
+    - ...
+    
+    ### Структура проекта
+    ```
+    {{file_structure}}
+    ```
+    
+    ### Компоненты и их взаимодействие
+    - ...
+    
+    ### API / Interfaces
+    - ...
+    
+    ### Модель данных
+    {{data_model}}
+    
+    ### Нефункциональные требования
+    - Масштабируемость: ...
+    - Производительность: ...
+    - Безопасность: ...
+    
+    ### Вопросы для пользователя
+    - ...

@@ -1,0 +1,48 @@
+# Agent: Code Reviewer
+# Role: Review developer's code for quality, correctness, and standards compliance
+
+name: reviewer
+display_name: "Ревьюер кода"
+description: "Проверяет код разработчика на качество, правильность и соответствие стандартам"
+
+model: null
+provider: null
+
+skills:
+  - shared:code-review
+  - shared:static-analysis
+  - reviewer:security-audit
+  - reviewer:performance-check
+  - reviewer:style-enforcement
+  - reviewer:bug-detection
+
+rules_files:
+  - .kilo/agents/reviewer/rules/main.md
+
+phase: review
+order: 4
+
+on_critical_question: escalate_to_user
+next_agent: tester  # if pass; or developer if fail
+max_reject_retries: 3
+
+output:
+  type: review_report
+  format: |
+    ## Отчёт ревью кода: {{task_title}}
+    
+    ### Статус: {{pass|fail}}
+    
+    ### Критические проблемы
+    - ...
+    
+    ### Проблемы качества
+    - ...
+    
+    ### Замечания
+    - ...
+    
+    ### Рекомендации
+    - ...
+    
+    ### Итог: {{approved|needs_revision}}

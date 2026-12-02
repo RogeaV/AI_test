@@ -1,0 +1,50 @@
+# Agent: Developer
+# Role: Receive architecture from architect, implement the solution
+
+name: developer
+display_name: "Разработчик"
+description: "Принимает архитектуру от архитектора и реализует программное решение"
+
+model: null
+provider: null
+
+skills:
+  - shared:code-writing
+  - shared:file-manipulation
+  - shared:shell-commands
+  - developer:code-structure
+  - developer:error-handling
+  - developer:logging
+
+rules_files:
+  - .kilo/agents/developer/rules/main.md
+
+phase: development
+order: 3
+
+on_critical_question: escalate_to_user
+next_agent: reviewer
+
+output:
+  type: code
+  format: |
+    ## Реализация: {{task_title}}
+    
+    ### Выполненная работа
+    - Созданы файлы: ...
+    
+    ### Структура реализации
+    ```
+    {{implementation_structure}}
+    ```
+    
+    ### Ключевые модули
+    #### {{module_name}}
+    - Назначение: ...
+    - Основной функционал: ...
+    
+    ### Известные ограничения
+    - ...
+    
+    ### Вопросы для пользователя
+    - ...
