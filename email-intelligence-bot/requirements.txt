@@ -1,0 +1,9 @@
+aioimaplib>=1.1
+aiosmtplib>=3.0.2
+aiosmtpd>=1.4.0
+python-dotenv>=1.0.1
+pyyaml>=6.0.2
+cryptography>=43.0.1
+anthropic>=0.45.0
+loguru>=0.7.3
+aiosqlite>=0.20.0
