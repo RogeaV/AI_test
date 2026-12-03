@@ -87,18 +87,22 @@ def cmd_start(args):
         svc = PollingService(imap_cfg, polling_cfg)
         svc.cache = cache
 
+        # NEW-I1: Wire EmailProcessor into the pipeline
+        from core.engine import EmailProcessor
+        from core.nlp_analyzer import NLPAnalyzer
+        from core.output_formatter import OutputFormatter
+
+        claude_cfg = config.get("claude", {})
+        processor = EmailProcessor(
+            cache=cache,
+            nlp_analyzer=NLPAnalyzer(claude_config=claude_cfg),
+            output_formatter=OutputFormatter(),
+        )
+
         async def _on_emails(raw_emails):
             logger.info("Received %d emails from poll cycle", len(raw_emails))
-            for raw in raw_emails:
-                try:
-                    msg = BytesParser(policy=DEFAULT).parsebytes(raw)
-                    logger.info(
-                        "  From: %s | Subject: %s",
-                        msg.get("From", "unknown"),
-                        msg.get("Subject", "unknown"),
-                    )
-                except Exception:
-                    logger.warning("Could not parse email from poll", exc_info=True)
+            results = await processor.process_raw_emails(raw_emails)
+            logger.info("Processed %d emails: %d passed dedup pipeline", len(raw_emails), len(results))
 
         # 3. Run polling loop with graceful shutdown via signal handlers
         stop_event = asyncio.Event()
